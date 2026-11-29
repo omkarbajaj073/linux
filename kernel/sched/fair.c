@@ -1879,7 +1879,7 @@ static void numa_promotion_adjust_threshold(struct pglist_data *pgdat,
 					    unsigned long rate_limit,
 					    unsigned int ref_th)
 {
-	unsigned int now, start, th_period, unit_th, th;
+	unsigned int now, start, th_period, unit_th, th, old_th;
 	unsigned long nr_cand, ref_cand, diff_cand;
 
 	now = jiffies_to_msecs(jiffies);
@@ -1893,12 +1893,15 @@ static void numa_promotion_adjust_threshold(struct pglist_data *pgdat,
 		diff_cand = nr_cand - pgdat->nbp_th_nr_cand;
 		unit_th = ref_th * 2 / NUMA_MIGRATION_ADJUST_STEPS;
 		th = pgdat->nbp_threshold ? : ref_th;
+		old_th = th;
 		if (diff_cand > ref_cand * 11 / 10)
 			th = max(th - unit_th, unit_th);
 		else if (diff_cand < ref_cand * 9 / 10)
 			th = min(th + unit_th, ref_th * 2);
 		pgdat->nbp_th_nr_cand = nr_cand;
 		pgdat->nbp_threshold = th;
+		trace_sched_numa_promote_threshold(pgdat->node_id, old_th, th,
+						   diff_cand, ref_cand);
 	}
 }
 
@@ -1930,6 +1933,8 @@ bool should_numa_migrate_memory(struct task_struct *p, struct folio *folio,
 			/* workload changed, reset hot threshold */
 			pgdat->nbp_threshold = 0;
 			mod_node_page_state(pgdat, PGPROMOTE_CANDIDATE_NRL, nr);
+			trace_sched_numa_promote_check(src_nid, dst_nid, nr, 0, 0,
+						       NUMA_PROMOTE_FREE_SPACE);
 			return true;
 		}
 
@@ -1939,10 +1944,25 @@ bool should_numa_migrate_memory(struct task_struct *p, struct folio *folio,
 
 		th = pgdat->nbp_threshold ? : def_th;
 		latency = numa_hint_fault_latency(folio);
-		if (latency >= th)
+		if (latency >= th) {
+			mod_node_page_state(pgdat, PGPROMOTE_REJECT_COLD, nr);
+			trace_sched_numa_promote_check(src_nid, dst_nid, nr,
+						       latency, th,
+						       NUMA_PROMOTE_COLD);
 			return false;
+		}
 
-		return !numa_promotion_rate_limit(pgdat, rate_limit, nr);
+		if (numa_promotion_rate_limit(pgdat, rate_limit, nr)) {
+			mod_node_page_state(pgdat, PGPROMOTE_REJECT_RATELIMIT, nr);
+			trace_sched_numa_promote_check(src_nid, dst_nid, nr,
+						       latency, th,
+						       NUMA_PROMOTE_RATELIMIT);
+			return false;
+		}
+
+		trace_sched_numa_promote_check(src_nid, dst_nid, nr, latency, th,
+					       NUMA_PROMOTE_CANDIDATE);
+		return true;
 	}
 
 	this_cpupid = cpu_pid_to_cpupid(dst_cpu, current->pid);

@@ -327,6 +327,13 @@ static const unsigned int memcg_node_stat_items[] = {
 	PGDEMOTE_DIRECT,
 	PGDEMOTE_KHUGEPAGED,
 	PGDEMOTE_PROACTIVE,
+	PGMIGRATE_DEMOTE_FAIL,
+#ifdef CONFIG_SWAP
+	PGSWPOUT_ZSWAP,
+	PGSWPOUT_DISK,
+	PGSWPIN_ZSWAP,
+	PGSWPIN_DISK,
+#endif
 #ifdef CONFIG_HUGETLB_PAGE
 	NR_HUGETLB,
 #endif
@@ -1384,6 +1391,13 @@ static const struct memory_stat memory_stats[] = {
 #ifdef CONFIG_NUMA_BALANCING
 	{ "pgpromote_success",		PGPROMOTE_SUCCESS	},
 #endif
+	{ "pgmigrate_demote_fail",	PGMIGRATE_DEMOTE_FAIL	},
+#ifdef CONFIG_SWAP
+	{ "pgswpout_zswap",		PGSWPOUT_ZSWAP		},
+	{ "pgswpout_disk",		PGSWPOUT_DISK		},
+	{ "pgswpin_zswap",		PGSWPIN_ZSWAP		},
+	{ "pgswpin_disk",		PGSWPIN_DISK		},
+#endif
 };
 
 /* The actual unit of the state item, not the same as the output unit */
@@ -1426,6 +1440,13 @@ static int memcg_page_state_output_unit(int item)
 	case PGDEMOTE_PROACTIVE:
 #ifdef CONFIG_NUMA_BALANCING
 	case PGPROMOTE_SUCCESS:
+#endif
+	case PGMIGRATE_DEMOTE_FAIL:
+#ifdef CONFIG_SWAP
+	case PGSWPOUT_ZSWAP:
+	case PGSWPOUT_DISK:
+	case PGSWPIN_ZSWAP:
+	case PGSWPIN_DISK:
 #endif
 		return 1;
 	default:

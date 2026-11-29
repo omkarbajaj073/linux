@@ -1281,11 +1281,22 @@ const char * const vmstat_text[] = {
 	[I(PGPROMOTE_SUCCESS)]			= "pgpromote_success",
 	[I(PGPROMOTE_CANDIDATE)]		= "pgpromote_candidate",
 	[I(PGPROMOTE_CANDIDATE_NRL)]		= "pgpromote_candidate_nrl",
+	[I(PGPROMOTE_REJECT_COLD)]		= "pgpromote_reject_cold",
+	[I(PGPROMOTE_REJECT_RATELIMIT)]		= "pgpromote_reject_ratelimit",
+	[I(PGPROMOTE_REJECT_LOWMEM)]		= "pgpromote_reject_lowmem",
+	[I(PGPROMOTE_FAIL)]			= "pgpromote_fail",
 #endif
 	[I(PGDEMOTE_KSWAPD)]			= "pgdemote_kswapd",
 	[I(PGDEMOTE_DIRECT)]			= "pgdemote_direct",
 	[I(PGDEMOTE_KHUGEPAGED)]		= "pgdemote_khugepaged",
 	[I(PGDEMOTE_PROACTIVE)]			= "pgdemote_proactive",
+	[I(PGMIGRATE_DEMOTE_FAIL)]		= "pgmigrate_demote_fail",
+#ifdef CONFIG_SWAP
+	[I(PGSWPOUT_ZSWAP)]			= "pgswpout_zswap",
+	[I(PGSWPOUT_DISK)]			= "pgswpout_disk",
+	[I(PGSWPIN_ZSWAP)]			= "pgswpin_zswap",
+	[I(PGSWPIN_DISK)]			= "pgswpin_disk",
+#endif
 #ifdef CONFIG_HUGETLB_PAGE
 	[I(NR_HUGETLB)]				= "nr_hugetlb",
 #endif
@@ -1459,6 +1470,12 @@ const char * const vmstat_text[] = {
 	[I(ZSWPIN)]				= "zswpin",
 	[I(ZSWPOUT)]				= "zswpout",
 	[I(ZSWPWB)]				= "zswpwb",
+#endif
+#ifdef CONFIG_PAGE_TIER_TRACK
+	[I(TIER_DEMOTE_PROMOTED)]		= "tier_demote_promoted",
+	[I(TIER_PROMOTE_DEMOTED)]		= "tier_promote_demoted",
+	[I(TIER_SWPOUT_DEMOTED)]		= "tier_swpout_demoted",
+	[I(TIER_SWPOUT_PROMOTED)]		= "tier_swpout_promoted",
 #endif
 #ifdef CONFIG_X86
 	[I(DIRECT_MAP_LEVEL2_SPLIT)]		= "direct_map_level2_splits",

@@ -46,6 +46,27 @@
 atomic_long_t zswap_stored_pages = ATOMIC_LONG_INIT(0);
 /* The number of incompressible pages currently stored in zswap */
 static atomic_long_t zswap_stored_incompressible_pages = ATOMIC_LONG_INIT(0);
+/*
+ * The number of pages currently stored in zswap whose stored size is at least
+ * zs_huge_class_size(), i.e. that occupy a full zsmalloc page each and so save
+ * no memory.  Includes the incompressible pages stored as-is.
+ */
+static atomic_long_t zswap_stored_huge_pages = ATOMIC_LONG_INIT(0);
+
+/*
+ * Histogram of stored (compressed) entry sizes, in buckets of
+ * 1 << ZSWAP_SIZE_HIST_SHIFT bytes.  The last bucket holds exactly PAGE_SIZE,
+ * i.e. pages stored uncompressed.  @stored counts every entry stored and
+ * @freed every stored entry freed (loaded, invalidated or written back), so
+ * stored - freed is the current population of each bucket.
+ */
+#define ZSWAP_SIZE_HIST_SHIFT	6
+#define ZSWAP_SIZE_HIST_NR	((PAGE_SIZE >> ZSWAP_SIZE_HIST_SHIFT) + 1)
+struct zswap_size_hist {
+	unsigned long stored[ZSWAP_SIZE_HIST_NR];
+	unsigned long freed[ZSWAP_SIZE_HIST_NR];
+};
+static DEFINE_PER_CPU(struct zswap_size_hist, zswap_size_hist);
 
 /*
  * The statistics below are not protected from concurrent access for
@@ -717,6 +738,9 @@ static void zswap_entry_cache_free(struct zswap_entry *entry)
 static void zswap_entry_free(struct zswap_entry *entry)
 {
 	zswap_lru_del(&zswap_list_lru, entry);
+	this_cpu_inc(zswap_size_hist.freed[entry->length >> ZSWAP_SIZE_HIST_SHIFT]);
+	if (entry->length >= zs_huge_class_size(entry->pool->zs_pool))
+		atomic_long_dec(&zswap_stored_huge_pages);
 	zs_free(entry->pool->zs_pool, entry->handle);
 	zswap_pool_put(entry->pool);
 	if (entry->objcg) {
@@ -1463,6 +1487,9 @@ static bool zswap_store_page(struct page *page,
 	atomic_long_inc(&zswap_stored_pages);
 	if (entry->length == PAGE_SIZE)
 		atomic_long_inc(&zswap_stored_incompressible_pages);
+	this_cpu_inc(zswap_size_hist.stored[entry->length >> ZSWAP_SIZE_HIST_SHIFT]);
+	if (entry->length >= zs_huge_class_size(pool->zs_pool))
+		atomic_long_inc(&zswap_stored_huge_pages);
 
 	/*
 	 * We finish initializing the entry while it's already in xarray.
@@ -1635,6 +1662,7 @@ int zswap_load(struct folio *folio)
 	count_vm_event(ZSWPIN);
 	if (entry->objcg)
 		count_objcg_events(entry->objcg, ZSWPIN, 1);
+	lruvec_stat_mod_folio(folio, PGSWPIN_ZSWAP, 1);
 
 	/*
 	 * When reading into the swapcache, invalidate our entry. The
@@ -1739,6 +1767,44 @@ static int debugfs_get_stored_incompressible_pages(void *data, u64 *val)
 DEFINE_DEBUGFS_ATTRIBUTE(stored_incompressible_pages_fops,
 		debugfs_get_stored_incompressible_pages, NULL, "%llu\n");
 
+static int debugfs_get_stored_huge_pages(void *data, u64 *val)
+{
+	*val = atomic_long_read(&zswap_stored_huge_pages);
+	return 0;
+}
+DEFINE_DEBUGFS_ATTRIBUTE(stored_huge_pages_fops,
+		debugfs_get_stored_huge_pages, NULL, "%llu\n");
+
+/*
+ * One line per size bucket: "<min_bytes> <max_bytes> <stored> <live>", where
+ * stored is the number of entries ever stored with a size in [min, max] and
+ * live the number currently stored.  The last line is the PAGE_SIZE bucket
+ * (stored uncompressed).
+ */
+static int size_hist_show(struct seq_file *m, void *v)
+{
+	int b, cpu;
+
+	seq_puts(m, "# min_bytes max_bytes stored live\n");
+	for (b = 0; b < ZSWAP_SIZE_HIST_NR; b++) {
+		unsigned long stored = 0, freed = 0;
+		unsigned long lo = (unsigned long)b << ZSWAP_SIZE_HIST_SHIFT;
+		unsigned long hi = min(lo + (1UL << ZSWAP_SIZE_HIST_SHIFT) - 1,
+				       PAGE_SIZE);
+
+		for_each_possible_cpu(cpu) {
+			struct zswap_size_hist *h = per_cpu_ptr(&zswap_size_hist, cpu);
+
+			stored += READ_ONCE(h->stored[b]);
+			freed += READ_ONCE(h->freed[b]);
+		}
+		seq_printf(m, "%lu %lu %lu %ld\n", lo, hi, stored,
+			   (long)(stored - freed));
+	}
+	return 0;
+}
+DEFINE_SHOW_ATTRIBUTE(size_hist);
+
 static int zswap_debugfs_init(void)
 {
 	if (!debugfs_initialized())
@@ -1769,6 +1835,10 @@ static int zswap_debugfs_init(void)
 	debugfs_create_file("stored_incompressible_pages", 0444,
 			    zswap_debugfs_root, NULL,
 			    &stored_incompressible_pages_fops);
+	debugfs_create_file("stored_huge_pages", 0444,
+			    zswap_debugfs_root, NULL, &stored_huge_pages_fops);
+	debugfs_create_file("size_hist", 0444,
+			    zswap_debugfs_root, NULL, &size_hist_fops);
 
 	return 0;
 }

@@ -1606,6 +1606,12 @@ keep:
 	stat->nr_demoted += nr_demoted;
 	/* Folios that could not be demoted are still in @demote_folios */
 	if (!list_empty(&demote_folios)) {
+		struct folio *f;
+
+		list_for_each_entry(f, &demote_folios, lru)
+			lruvec_stat_mod_folio(f, PGMIGRATE_DEMOTE_FAIL,
+					      folio_nr_pages(f));
+
 		/* Folios which weren't demoted go back on @folio_list */
 		list_splice_init(&demote_folios, folio_list);
 

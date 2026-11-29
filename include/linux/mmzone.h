@@ -249,12 +249,50 @@ enum node_stat_item {
 	 * This is for statistics/monitoring purposes.
 	 */
 	PGPROMOTE_CANDIDATE_NRL,
+	/*
+	 * Memory tiering mode: slow-tier hint faults that did not result
+	 * in a promotion, by reason, counted in pages on the fast-tier
+	 * (destination) node, like PGPROMOTE_CANDIDATE:
+	 *  _REJECT_COLD:      hint fault latency >= the hot threshold
+	 *  _REJECT_RATELIMIT: candidate dropped by the promotion rate limit
+	 *                     (these are included in PGPROMOTE_CANDIDATE)
+	 *  _REJECT_LOWMEM:    destination node below its high watermark;
+	 *                     kswapd is woken instead of promoting
+	 *  _FAIL:             promotion migration was attempted but failed
+	 */
+	PGPROMOTE_REJECT_COLD,
+	PGPROMOTE_REJECT_RATELIMIT,
+	PGPROMOTE_REJECT_LOWMEM,
+	PGPROMOTE_FAIL,
 #endif
 	/* PGDEMOTE_*: pages demoted */
 	PGDEMOTE_KSWAPD,
 	PGDEMOTE_DIRECT,
 	PGDEMOTE_KHUGEPAGED,
 	PGDEMOTE_PROACTIVE,
+	/*
+	 * Pages selected for demotion whose migration to the demotion target
+	 * failed, counted on the source node.  Reclaim then retries them
+	 * without demotion (i.e. swaps or drops them), except proactive
+	 * reclaim, which puts them back.  Deliberately not named pgdemote_*
+	 * so that it does not get summed together with the successful
+	 * demotions above.
+	 */
+	PGMIGRATE_DEMOTE_FAIL,
+#ifdef CONFIG_SWAP
+	/*
+	 * Per-node swap traffic, in pages.  Swap-out is counted on the node
+	 * the page was resident on when reclaim swapped it out; swap-in on
+	 * the node the page was read into.  _DISK swap-outs are only those
+	 * written directly by reclaim (zswap disabled or rejected the page),
+	 * i.e. zswap writeback (zswpwb) is not included.  Zero-filled pages
+	 * (swpout_zero/swpin_zero) are not included.
+	 */
+	PGSWPOUT_ZSWAP,
+	PGSWPOUT_DISK,
+	PGSWPIN_ZSWAP,
+	PGSWPIN_DISK,
+#endif
 #ifdef CONFIG_HUGETLB_PAGE
 	NR_HUGETLB,
 #endif

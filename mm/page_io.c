@@ -25,6 +25,7 @@
 #include <linux/sched/task.h>
 #include <linux/delayacct.h>
 #include <linux/zswap.h>
+#include <linux/page_tier_track.h>
 #include "swap.h"
 
 static void __end_swap_bio_write(struct bio *bio)
@@ -274,6 +275,9 @@ int swap_writeout(struct folio *folio, struct swap_iocb **swap_plug)
 
 	if (zswap_store(folio)) {
 		count_mthp_stat(folio_order(folio), MTHP_STAT_ZSWPOUT);
+		lruvec_stat_mod_folio(folio, PGSWPOUT_ZSWAP,
+				      folio_nr_pages(folio));
+		page_tier_track_swapout(folio);
 		goto out_unlock;
 	}
 	if (!mem_cgroup_zswap_writeback_enabled(folio_memcg(folio))) {
@@ -281,6 +285,8 @@ int swap_writeout(struct folio *folio, struct swap_iocb **swap_plug)
 		return AOP_WRITEPAGE_ACTIVATE;
 	}
 
+	lruvec_stat_mod_folio(folio, PGSWPOUT_DISK, folio_nr_pages(folio));
+	page_tier_track_swapout(folio);
 	__swap_writepage(folio, swap_plug);
 	return 0;
 out_unlock:
@@ -639,6 +645,8 @@ void swap_read_folio(struct folio *folio, struct swap_iocb **plug)
 
 	/* We have to read from slower devices. Increase zswap protection. */
 	zswap_folio_swapin(folio);
+
+	lruvec_stat_mod_folio(folio, PGSWPIN_DISK, folio_nr_pages(folio));
 
 	if (data_race(sis->flags & SWP_FS_OPS)) {
 		swap_read_folio_fs(folio, plug);

@@ -1776,6 +1776,29 @@ The following nested keys are defined.
 	  pgdemote_proactive
 		Number of pages demoted by proactively.
 
+	  pgmigrate_demote_fail
+		Number of pages selected for demotion whose migration to
+		the demotion target failed. Reclaim then retries them
+		without demotion, except proactive reclaim.
+
+	  pgswpout_zswap
+		Number of pages swapped out by reclaim into zswap.
+
+	  pgswpout_disk
+		Number of pages swapped out by reclaim directly to a swap
+		device, i.e. not via zswap. Unlike pswpout, this excludes
+		zswap writeback.
+
+	  pgswpin_zswap
+		Number of pages swapped in from zswap.
+
+	  pgswpin_disk
+		Number of pages swapped in from a swap device.
+
+		The four pgswp* counters are also broken down per node in
+		memory.numa_stat (by the node a page was swapped out from or
+		swapped in to). Zero-filled pages are not included.
+
 	  hugetlb
 		Amount of memory used by hugetlb pages. This metric only shows
 		up if hugetlb usage is accounted for in memory.current (i.e.

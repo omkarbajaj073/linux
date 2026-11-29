@@ -37,6 +37,7 @@
 #include <linux/gfp.h>
 #include <linux/page_idle.h>
 #include <linux/page_owner.h>
+#include <linux/page_tier_track.h>
 #include <linux/sched/mm.h>
 #include <linux/ptrace.h>
 #include <linux/memory.h>
@@ -1366,6 +1367,8 @@ static int migrate_folio_move(free_folio_t put_new_folio, unsigned long private,
 	if (rc)
 		goto out;
 
+	page_tier_track_migrate(src, dst);
+
 	/*
 	 * When successful, push dst to LRU immediately: so that if it
 	 * turns out to be an mlocked page, remove_migration_ptes() will
@@ -2679,6 +2682,9 @@ int migrate_misplaced_folio_prepare(struct folio *folio,
 
 		if (!(sysctl_numa_balancing_mode & NUMA_BALANCING_MEMORY_TIERING))
 			return -EAGAIN;
+		if (!node_is_toptier(folio_nid(folio)) && node_is_toptier(node))
+			mod_node_page_state(pgdat, PGPROMOTE_REJECT_LOWMEM,
+					    nr_pages);
 		for (z = pgdat->nr_zones - 1; z >= 0; z--) {
 			if (managed_zone(pgdat->node_zones + z))
 				break;
@@ -2719,6 +2725,11 @@ int migrate_misplaced_folio(struct folio *folio, int node)
 	LIST_HEAD(migratepages);
 	struct mem_cgroup *memcg = get_mem_cgroup_from_folio(folio);
 	struct lruvec *lruvec = mem_cgroup_lruvec(memcg, pgdat);
+	unsigned int nr_pages = folio_nr_pages(folio);
+	bool promotion = (sysctl_numa_balancing_mode &
+			  NUMA_BALANCING_MEMORY_TIERING) &&
+			 !node_is_toptier(folio_nid(folio)) &&
+			 node_is_toptier(node);
 
 	list_add(&folio->lru, &migratepages);
 	nr_remaining = migrate_pages(&migratepages, alloc_misplaced_dst_folio,
@@ -2726,6 +2737,9 @@ int migrate_misplaced_folio(struct folio *folio, int node)
 				     MR_NUMA_MISPLACED, &nr_succeeded);
 	if (nr_remaining && !list_empty(&migratepages))
 		putback_movable_pages(&migratepages);
+	if (promotion && nr_succeeded < nr_pages)
+		mod_node_page_state(pgdat, PGPROMOTE_FAIL,
+				    nr_pages - nr_succeeded);
 	if (nr_succeeded) {
 		count_vm_numa_events(NUMA_PAGE_MIGRATE, nr_succeeded);
 		count_memcg_events(memcg, NUMA_PAGE_MIGRATE, nr_succeeded);

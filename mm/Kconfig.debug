@@ -144,6 +144,25 @@ config PAGE_TABLE_CHECK_ENFORCED
 
 	  If unsure say "n".
 
+config PAGE_TIER_TRACK
+	bool "Track memory tier movement history of pages"
+	depends on NUMA && MIGRATION
+	select PAGE_EXTENSION
+	help
+	  Remember, for each page that moves between the top memory tier and
+	  a lower tier (e.g. reclaim demotion, NUMA balancing promotion), when
+	  it was last promoted and demoted, and account pages that move again
+	  afterwards: demoted after a promotion, promoted after a demotion, or
+	  swapped out after either.  Adds tier_* counters to /proc/vmstat and
+	  an age histogram in <debugfs>/page_tier_track/age_hist.
+
+	  Even if you include this feature on your build, it is disabled by
+	  default and costs nothing beyond the (zero) vmstat counters.  Pass
+	  "page_tier_track=on" on the kernel command line to enable it; it
+	  then uses 8 bytes of page_ext per page.
+
+	  If unsure, say N.
+
 config PAGE_POISONING
 	bool "Poison pages after freeing"
 	help

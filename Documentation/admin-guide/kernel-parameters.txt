@@ -4600,6 +4600,13 @@
 			we can turn it on.
 			on: enable the feature
 
+	page_tier_track=
+			[KNL,EARLY] Boot-time enabling of per-page memory tier
+			movement history, available with
+			CONFIG_PAGE_TIER_TRACK=y. Uses 8 bytes of page_ext
+			per page. See mm/page_tier_track.c.
+			on: enable the feature (default: off)
+
 	page_poison=	[KNL,EARLY] Boot-time parameter changing the state of
 			poisoning on the buddy allocator, available with
 			CONFIG_PAGE_POISONING=y.

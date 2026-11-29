@@ -152,6 +152,17 @@ enum vm_event_item { PGPGIN, PGPGOUT, PSWPIN, PSWPOUT,
 		ZSWPOUT,
 		ZSWPWB,
 #endif
+#ifdef CONFIG_PAGE_TIER_TRACK
+		/*
+		 * Pages that move between memory tiers again after an
+		 * earlier move (see mm/page_tier_track.c).  Keep the order
+		 * in sync with enum page_tier_track_event.
+		 */
+		TIER_DEMOTE_PROMOTED,	/* demoted, last tier move was a promotion */
+		TIER_PROMOTE_DEMOTED,	/* promoted, last tier move was a demotion */
+		TIER_SWPOUT_DEMOTED,	/* swapped out, last tier move was a demotion */
+		TIER_SWPOUT_PROMOTED,	/* swapped out, last tier move was a promotion */
+#endif
 #ifdef CONFIG_X86
 		DIRECT_MAP_LEVEL2_SPLIT,
 		DIRECT_MAP_LEVEL3_SPLIT,

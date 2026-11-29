@@ -34,6 +34,7 @@
 #include <linux/oom.h>
 #include <linux/numa.h>
 #include <linux/page_owner.h>
+#include <linux/page_tier_track.h>
 #include <linux/sched/sysctl.h>
 #include <linux/memory-tiers.h>
 #include <linux/compat.h>
@@ -3480,6 +3481,8 @@ static int __split_unmapped_folio(struct folio *folio, int new_order,
 		if (!stop_split) {
 			folio_split_memcg_refs(folio, old_order, split_order);
 			split_page_owner(&folio->page, old_order, split_order);
+			page_tier_track_split(&folio->page, old_order,
+					      split_order);
 			pgalloc_tag_split(folio, old_order, split_order);
 
 			__split_folio_to_order(folio, old_order, split_order);
