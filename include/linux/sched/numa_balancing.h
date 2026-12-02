@@ -25,14 +25,6 @@ enum numa_vmaskip_reason {
 	NUMAB_SKIP_SEQ_COMPLETED,
 };
 
-/* Memory tiering mode: outcome of a slow-tier folio's promotion check */
-enum numa_promote_result {
-	NUMA_PROMOTE_FREE_SPACE,	/* fast node has ample free memory */
-	NUMA_PROMOTE_COLD,		/* hint fault latency >= hot threshold */
-	NUMA_PROMOTE_RATELIMIT,		/* dropped by the promotion rate limit */
-	NUMA_PROMOTE_CANDIDATE,		/* passed threshold and rate limit */
-};
-
 #ifdef CONFIG_NUMA_BALANCING
 extern void task_numa_fault(int last_node, int node, int pages, int flags);
 extern pid_t task_numa_group_id(struct task_struct *p);

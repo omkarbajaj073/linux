@@ -292,6 +292,20 @@ enum node_stat_item {
 	PGSWPOUT_DISK,
 	PGSWPIN_ZSWAP,
 	PGSWPIN_DISK,
+	/*
+	 * Pages reclaim wrote to swap (zswap, a swap device, or the zeromap
+	 * for zero-filled pages), by who was reclaiming, counted on the node
+	 * the page was swapped out from:
+	 *  _KSWAPD: kswapd
+	 *  _DAMON:  DAMON's pageout action, run by kdamond (e.g. DAMON_RECLAIM)
+	 *  _DIRECT: everything else, mostly direct reclaim; also proactive
+	 *           reclaim via memory.reclaim, MADV_PAGEOUT and khugepaged
+	 * Together these roughly equal swpout_zero + PGSWPOUT_ZSWAP +
+	 * PGSWPOUT_DISK.
+	 */
+	PGSWPOUT_KSWAPD,
+	PGSWPOUT_DAMON,
+	PGSWPOUT_DIRECT,
 #endif
 #ifdef CONFIG_HUGETLB_PAGE
 	NR_HUGETLB,

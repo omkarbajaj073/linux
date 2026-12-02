@@ -1296,6 +1296,9 @@ const char * const vmstat_text[] = {
 	[I(PGSWPOUT_DISK)]			= "pgswpout_disk",
 	[I(PGSWPIN_ZSWAP)]			= "pgswpin_zswap",
 	[I(PGSWPIN_DISK)]			= "pgswpin_disk",
+	[I(PGSWPOUT_KSWAPD)]			= "pgswpout_kswapd",
+	[I(PGSWPOUT_DAMON)]			= "pgswpout_damon",
+	[I(PGSWPOUT_DIRECT)]			= "pgswpout_direct",
 #endif
 #ifdef CONFIG_HUGETLB_PAGE
 	[I(NR_HUGETLB)]				= "nr_hugetlb",

@@ -122,6 +122,9 @@ struct scan_control {
 	/* Proactive reclaim invoked by userspace */
 	unsigned int proactive:1;
 
+	/* reclaim_pages() called by DAMON's pageout action */
+	unsigned int damon_pageout:1;
+
 	/*
 	 * Cgroup memory below memory.low is protected as long as we
 	 * don't threaten to OOM. If any cgroup is reclaimed at
@@ -500,6 +503,23 @@ static inline int is_page_cache_freeable(struct folio *folio)
  * We're allowed to run sleeping folio_lock() here because we know the caller has
  * __GFP_FS.
  */
+/* Account a folio that reclaim has just written to swap to the reclaimer */
+static void count_swpout_reclaimer(struct scan_control *sc,
+				   struct folio *folio, unsigned int nr_pages)
+{
+#ifdef CONFIG_SWAP
+	enum node_stat_item item;
+
+	if (current_is_kswapd())
+		item = PGSWPOUT_KSWAPD;
+	else if (sc->damon_pageout)
+		item = PGSWPOUT_DAMON;
+	else
+		item = PGSWPOUT_DIRECT;
+	node_stat_mod_folio(folio, item, nr_pages);
+#endif
+}
+
 static void handle_write_error(struct address_space *mapping,
 				struct folio *folio, int error)
 {
@@ -1470,6 +1490,7 @@ retry:
 					nr_pages = 1;
 				}
 				stat->nr_pageout += nr_pages;
+				count_swpout_reclaimer(sc, folio, nr_pages);
 
 				if (folio_test_writeback(folio))
 					goto keep;
@@ -2234,6 +2255,11 @@ static unsigned int reclaim_folio_list(struct list_head *folio_list,
 		.may_unmap = 1,
 		.may_swap = 1,
 		.no_demotion = 1,
+		/*
+		 * reclaim_pages() is called by DAMON (from the kdamond
+		 * kthread) and by MADV_PAGEOUT (from user tasks).
+		 */
+		.damon_pageout = !!(current->flags & PF_KTHREAD),
 	};
 
 	nr_reclaimed = shrink_folio_list(folio_list, pgdat, &sc, &stat, true, NULL);

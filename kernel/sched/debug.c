@@ -467,30 +467,6 @@ static const struct file_operations fair_server_period_fops = {
 
 static struct dentry *debugfs_sched;
 
-#ifdef CONFIG_NUMA_BALANCING
-/*
- * Memory tiering mode: the per-node adaptive hot threshold
- * (pglist_data::nbp_threshold).  It is only maintained on promotion
- * target (fast-tier) nodes; adaptive_ms=0 means it has not adapted yet
- * (or was reset because the node had ample free memory), in which case
- * hot_threshold_ms applies.
- */
-static int sched_numa_hot_threshold_nodes_show(struct seq_file *m, void *v)
-{
-	int nid;
-
-	for_each_node_state(nid, N_MEMORY) {
-		unsigned int th = READ_ONCE(NODE_DATA(nid)->nbp_threshold);
-
-		seq_printf(m, "node%d effective_ms=%u adaptive_ms=%u\n", nid,
-			   th ? : READ_ONCE(sysctl_numa_balancing_hot_threshold),
-			   th);
-	}
-	return 0;
-}
-DEFINE_SHOW_ATTRIBUTE(sched_numa_hot_threshold_nodes);
-#endif /* CONFIG_NUMA_BALANCING */
-
 static void debugfs_fair_server_init(void)
 {
 	struct dentry *d_fair;
@@ -545,8 +521,6 @@ static __init int sched_init_debug(void)
 	debugfs_create_u32("scan_period_max_ms", 0644, numa, &sysctl_numa_balancing_scan_period_max);
 	debugfs_create_u32("scan_size_mb", 0644, numa, &sysctl_numa_balancing_scan_size);
 	debugfs_create_u32("hot_threshold_ms", 0644, numa, &sysctl_numa_balancing_hot_threshold);
-	debugfs_create_file("hot_threshold_nodes", 0444, numa, NULL,
-			    &sched_numa_hot_threshold_nodes_fops);
 #endif /* CONFIG_NUMA_BALANCING */
 
 	debugfs_create_file("debug", 0444, debugfs_sched, NULL, &sched_debug_fops);
